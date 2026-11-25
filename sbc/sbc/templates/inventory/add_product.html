@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Product</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 16px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 560px;
+        }
+
+        .card h2 { font-size: 1.5rem; margin-bottom: 24px; color: #1a1a2e; }
+
+        .form-group { margin-bottom: 18px; }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 6px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus { border-color: #4f46e5; }
+        textarea { resize: vertical; min-height: 80px; }
+
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+        /* Sizes section */
+        .sizes-section { margin-bottom: 18px; }
+
+        .sizes-section label { margin-bottom: 10px; }
+
+        .size-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .size-row select, .size-row input { margin: 0; }
+
+        .btn-remove {
+            background: #fee2e2;
+            color: #dc2626;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .btn-remove:hover { background: #fecaca; }
+
+        .btn-add-size {
+            background: #ede9fe;
+            color: #4f46e5;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 16px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .btn-add-size:hover { background: #ddd6fe; }
+
+        .messages { margin-bottom: 16px; }
+        .messages .success { color: #16a34a; font-size: 0.9rem; }
+        .messages .error   { color: #dc2626; font-size: 0.9rem; }
+
+        button[type="submit"] {
+            width: 100%;
+            padding: 12px;
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.2s;
+        }
+
+        button[type="submit"]:hover { background: #4338ca; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>Add Product</h2>
+
+    {% if messages %}
+    <div class="messages">
+        {% for message in messages %}
+        <p class="{{ message.tags }}">{{ message }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <div class="form-group">
+            <label for="product_name">Product Name</label>
+            <input type="text" id="product_name" name="product_name" placeholder="e.g. Air Max 90" required>
+        </div>
+
+        <div class="form-group">
+            <label for="product_type">Product Type</label>
+            <select id="product_type" name="product_type" required>
+                <option value="" disabled selected>Select type</option>
+                <option value="shoes">Shoes</option>
+                <option value="tshirt">T-Shirt</option>
+                <option value="pants">Pants</option>
+                <option value="shorts">Shorts</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" placeholder="Optional description..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="price">Price (₱)</label>
+            <input type="number" id="price" name="price" step="0.01" min="0" placeholder="0.00" required>
+        </div>
+
+        <div class="form-group">
+            <label for="image_url">Product Images</label>
+            <input type="file" id="image_url" name="image_url" accept="image/*" multiple>
+        </div>
+
+        <div class="sizes-section">
+            <label>Sizes & Quantities</label>
+            <div id="sizes-container"></div>
+            <button type="button" class="btn-add-size" id="btn-add-size" style="display:none;" onclick="addSizeRow()">+ Add Size</button>
+        </div>
+
+        <button type="submit">Add Product</button>
+    </form>
+</div>
+
+<script>
+    const sizeOptions = {
+        shoes:  ['36','37','38','39','40','41','42','43','44','45'],
+        tshirt: ['XS','S','M','L','XL','XXL'],
+        pants:  ['28','29','30','31','32','33','34','36','38'],
+        shorts: ['XS','S','M','L','XL','XXL'],
+    };
+
+    document.getElementById('product_type').addEventListener('change', function () {
+        document.getElementById('sizes-container').innerHTML = '';
+        document.getElementById('btn-add-size').style.display = 'inline-block';
+        addSizeRow();
+    });
+
+    function addSizeRow() {
+        const type = document.getElementById('product_type').value;
+        const options = sizeOptions[type] || [];
+        const container = document.getElementById('sizes-container');
+
+        const row = document.createElement('div');
+        row.className = 'size-row';
+
+        const select = document.createElement('select');
+        select.name = 'sizes[]';
+        select.required = true;
+        options.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s;
+            select.appendChild(opt);
+        });
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.name = 'quantities[]';
+        input.min = 1;
+        input.placeholder = 'Qty';
+        input.required = true;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-remove';
+        btn.textContent = '×';
+        btn.onclick = () => row.remove();
+
+        row.appendChild(select);
+        row.appendChild(input);
+        row.appendChild(btn);
+        container.appendChild(row);
+    }
+</script>
+</body>
+</html>

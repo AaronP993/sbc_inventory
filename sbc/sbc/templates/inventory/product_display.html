@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            padding: 40px 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto 28px;
+        }
+
+        .header h2 { font-size: 1.6rem; color: #1a1a2e; }
+
+        .btn-add {
+            background: #4f46e5;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .btn-add:hover { background: #4338ca; }
+
+        .filters {
+            max-width: 1200px;
+            margin: 0 auto 24px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 7px 18px;
+            border-radius: 20px;
+            border: 1px solid #ddd;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #555;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background: #4f46e5;
+            color: #fff;
+            border-color: #4f46e5;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        }
+
+        .card-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            background: #f3f4f6;
+        }
+
+        .card-img-placeholder {
+            width: 100%;
+            height: 200px;
+            background: #f3f4f6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #aaa;
+            font-size: 2.5rem;
+        }
+
+        .card-body { padding: 16px; }
+
+        .card-type {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #4f46e5;
+            margin-bottom: 4px;
+        }
+
+        .card-name {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 6px;
+        }
+
+        .card-price {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #16a34a;
+            margin-bottom: 10px;
+        }
+
+        .sizes-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        .sizes { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .size-badge {
+            background: #f3f4f6;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.78rem;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .size-badge span { color: #4f46e5; font-weight: 700; }
+
+        .empty {
+            text-align: center;
+            color: #aaa;
+            font-size: 1rem;
+            margin-top: 60px;
+            grid-column: 1 / -1;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: #fff;
+            border-radius: 16px;
+            max-width: 520px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            animation: slideUp 0.2s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to   { transform: translateY(0);    opacity: 1; }
+        }
+
+        /* Slideshow */
+        .slideshow {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            background: #f3f4f6;
+            border-radius: 16px 16px 0 0;
+            overflow: hidden;
+        }
+
+        .slide {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .slide.active { display: block; }
+
+        .slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .slide-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+        }
+
+        .slide-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255,255,255,0.85);
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 1rem;
+            cursor: pointer;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: background 0.2s;
+        }
+
+        .slide-btn:hover { background: #fff; }
+        .slide-btn.prev { left: 10px; }
+        .slide-btn.next { right: 10px; }
+
+        .slide-dots {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .dot.active { background: #fff; }
+
+        .modal-body { padding: 24px; }
+
+        .modal-type {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #4f46e5;
+            margin-bottom: 6px;
+        }
+
+        .modal-name {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 8px;
+        }
+
+        .modal-price {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #16a34a;
+            margin-bottom: 16px;
+        }
+
+        .modal-desc {
+            font-size: 0.9rem;
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .modal-sizes-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        .modal-sizes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .modal-size-badge {
+            background: #ede9fe;
+            color: #4f46e5;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .modal-size-badge span {
+            color: #888;
+            font-weight: 400;
+            font-size: 0.8rem;
+        }
+
+        .modal-close {
+            width: 100%;
+            padding: 11px;
+            background: #f3f4f6;
+            color: #444;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .modal-close:hover { background: #e5e7eb; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2>Products</h2>
+    <a href="{% url 'add_product' %}" class="btn-add">+ Add Product</a>
+</div>
+
+<div class="filters">
+    <button class="filter-btn active" onclick="filterProducts('all', this)">All</button>
+    <button class="filter-btn" onclick="filterProducts('shoes', this)">Shoes</button>
+    <button class="filter-btn" onclick="filterProducts('tshirt', this)">T-Shirt</button>
+    <button class="filter-btn" onclick="filterProducts('pants', this)">Pants</button>
+    <button class="filter-btn" onclick="filterProducts('shorts', this)">Shorts</button>
+</div>
+
+<div class="grid" id="product-grid">
+    {% for product in products %}
+    <div class="card" data-type="{{ product.product_type }}"
+        data-name="{{ product.product_name|escapejs }}"
+        data-price="{{ product.price }}"
+        data-description="{{ product.description|default:""|escapejs }}"
+        data-sizes='{{ product.sizes_json }}'
+        data-images='{{ product.images_json }}'
+        onclick="openModal(this)">
+        {% if product.image_url %}
+            <img class="card-img" src="{{ product.image_url }}" alt="{{ product.product_name }}">
+        {% else %}
+            <div class="card-img-placeholder">👟</div>
+        {% endif %}
+        <div class="card-body">
+            <div class="card-type">{{ product.product_type }}</div>
+            <div class="card-name">{{ product.product_name }}</div>
+            <div class="card-price">₱{{ product.price }}</div>
+            {% if product.sizes %}
+            <div class="sizes-label">Sizes</div>
+            <div class="sizes">
+                {% for size, qty in product.sizes %}
+                <div class="size-badge">{{ size }} <span>×{{ qty }}</span></div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="empty">No products yet. <a href="{% url 'add_product' %}">Add one!</a></div>
+    {% endfor %}
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnOverlay(event)">
+    <div class="modal" id="modal">
+        <div class="slideshow" id="slideshow">
+            <div id="slides-wrap"></div>
+            <button class="slide-btn prev" id="slide-prev" onclick="changeSlide(-1)">&#8249;</button>
+            <button class="slide-btn next" id="slide-next" onclick="changeSlide(1)">&#8250;</button>
+            <div class="slide-dots" id="slide-dots"></div>
+        </div>
+        <div class="modal-body">
+            <div class="modal-type" id="modal-type"></div>
+            <div class="modal-name" id="modal-name"></div>
+            <div class="modal-price" id="modal-price"></div>
+            <div class="modal-desc" id="modal-desc"></div>
+            <div class="modal-sizes-label">Available Sizes</div>
+            <div class="modal-sizes" id="modal-sizes"></div>
+            <button class="modal-close" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentSlide = 0;
+    let totalSlides = 0;
+
+    function filterProducts(type, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.card').forEach(card => {
+            card.style.display = (type === 'all' || card.dataset.type === type) ? 'block' : 'none';
+        });
+    }
+
+    function openModal(el) {
+        const type = el.dataset.type;
+        const name = el.dataset.name;
+        const price = el.dataset.price;
+        const description = el.dataset.description;
+        const sizes = JSON.parse(el.dataset.sizes || '[]');
+        const images = JSON.parse(el.dataset.images || '[]');
+        currentSlide = 0;
+        totalSlides = images.length;
+
+        const slidesWrap = document.getElementById('slides-wrap');
+        const dotsEl = document.getElementById('slide-dots');
+        slidesWrap.innerHTML = '';
+        dotsEl.innerHTML = '';
+
+        if (totalSlides === 0) {
+            slidesWrap.innerHTML = `<div class="slide active"><div class="slide-placeholder">👟</div></div>`;
+            document.getElementById('slide-prev').style.display = 'none';
+            document.getElementById('slide-next').style.display = 'none';
+        } else {
+            images.forEach((url, i) => {
+                slidesWrap.innerHTML += `<div class="slide ${i === 0 ? 'active' : ''}"><img src="${url}" alt="${name}"></div>`;
+                dotsEl.innerHTML += `<div class="dot ${i === 0 ? 'active' : ''}" onclick="goToSlide(${i})"></div>`;
+            });
+            const showNav = totalSlides > 1;
+            document.getElementById('slide-prev').style.display = showNav ? 'flex' : 'none';
+            document.getElementById('slide-next').style.display = showNav ? 'flex' : 'none';
+        }
+
+        document.getElementById('modal-type').textContent = type;
+        document.getElementById('modal-name').textContent = name;
+        document.getElementById('modal-price').textContent = '₱' + price;
+        document.getElementById('modal-desc').textContent = description || 'No description available.';
+
+        const sizesEl = document.getElementById('modal-sizes');
+        sizesEl.innerHTML = sizes.length
+            ? sizes.map(([size, qty]) => `<div class="modal-size-badge">${size} <span>×${qty}</span></div>`).join('')
+            : '<span style="color:#aaa;font-size:0.85rem;">No sizes listed.</span>';
+
+        document.getElementById('modal-overlay').classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function goToSlide(index) {
+        document.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('active', i === index));
+        document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === index));
+        currentSlide = index;
+    }
+
+    function changeSlide(dir) {
+        goToSlide((currentSlide + dir + totalSlides) % totalSlides);
+    }
+
+    function closeModal() {
+        document.getElementById('modal-overlay').classList.remove('open');
+        document.body.style.overflow = '';
+    }
+
+    function closeModalOnOverlay(e) {
+        if (e.target === document.getElementById('modal-overlay')) closeModal();
+    }
+</script>
+
+</body>
+</html>
