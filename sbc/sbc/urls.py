@@ -20,10 +20,14 @@ from django.views.generic import RedirectView
 from django.conf import settings
 from django.conf.urls.static import static
 from sbc.operations.CRUD_products import add_product, display_products
+from sbc.operations.checkout import checkout
+from sbc.operations.orders import orders
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('products/add/', add_product, name='add_product'),
     path('products/', display_products, name='product_display'),
+    path('checkout/', checkout, name='checkout'),
+    path('orders/', orders, name='orders'),
     path('', RedirectView.as_view(url='/products/')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

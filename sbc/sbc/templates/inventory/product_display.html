@@ -188,10 +188,15 @@
         .slideshow {
             position: relative;
             width: 100%;
-            height: 280px;
+            aspect-ratio: 1 / 1;
             background: #f3f4f6;
             border-radius: 16px 16px 0 0;
             overflow: hidden;
+        }
+
+        #slides-wrap {
+            width: 100%;
+            height: 100%;
         }
 
         .slide {
@@ -200,7 +205,11 @@
             height: 100%;
         }
 
-        .slide.active { display: block; }
+        .slide.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
 
         .slide img {
             width: 100%;
@@ -334,13 +343,34 @@
         }
 
         .modal-close:hover { background: #e5e7eb; }
+
+        .modal-size-badge { cursor: pointer; transition: all 0.15s; }
+        .modal-size-badge:hover { background: #c7d2fe; }
+        .modal-size-badge.selected { background: #4f46e5; color: #fff; }
+        .modal-size-badge.selected span { color: #c7d2fe; }
+
+        .qty-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .qty-label { font-size: 0.8rem; font-weight: 600; color: #888; }
+        .qty-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid #ddd; background: #f3f4f6; font-size: 1rem; cursor: pointer; font-weight: 700; }
+        .qty-btn:hover { background: #e5e7eb; }
+        .qty-val { font-size: 1rem; font-weight: 700; min-width: 20px; text-align: center; }
+
+        .btn-add-to-cart { width: 100%; padding: 11px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-bottom: 8px; transition: background 0.2s; }
+        .btn-add-to-cart:hover { background: #4338ca; }
+
+        .btn-cart { position: relative; background: #16a34a; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; border: none; }
+        .btn-cart:hover { background: #15803d; }
+        .cart-badge { position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; font-weight: 700; display: none; align-items: center; justify-content: center; }
     </style>
 </head>
 <body>
 
 <div class="header">
     <h2>Products</h2>
-    <a href="{% url 'add_product' %}" class="btn-add">+ Add Product</a>
+    <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn-cart" id="btn-cart" onclick="goToCheckout()">🛒 Checkout <div class="cart-badge" id="cart-badge"></div></button>
+        <a href="{% url 'add_product' %}" class="btn-add">+ Add Product</a>
+    </div>
 </div>
 
 <div class="filters">
@@ -354,6 +384,7 @@
 <div class="grid" id="product-grid">
     {% for product in products %}
     <div class="card" data-type="{{ product.product_type }}"
+        data-id="{{ product.id }}"
         data-name="{{ product.product_name|escapejs }}"
         data-price="{{ product.price }}"
         data-description="{{ product.description|default:""|escapejs }}"
@@ -398,8 +429,15 @@
             <div class="modal-name" id="modal-name"></div>
             <div class="modal-price" id="modal-price"></div>
             <div class="modal-desc" id="modal-desc"></div>
-            <div class="modal-sizes-label">Available Sizes</div>
+            <div class="modal-sizes-label">Select Size</div>
             <div class="modal-sizes" id="modal-sizes"></div>
+            <div class="qty-row">
+                <span class="qty-label">Qty:</span>
+                <button class="qty-btn" onclick="changeQty(-1)">−</button>
+                <span class="qty-val" id="modal-qty">1</span>
+                <button class="qty-btn" onclick="changeQty(1)">+</button>
+            </div>
+            <button class="btn-add-to-cart" onclick="addToCart()">Add to Cart</button>
             <button class="modal-close" onclick="closeModal()">Close</button>
         </div>
     </div>
@@ -408,6 +446,17 @@
 <script>
     let currentSlide = 0;
     let totalSlides = 0;
+    let currentProduct = {};
+    let selectedSize = null;
+    let cart = JSON.parse(localStorage.getItem('sbc_cart') || '[]');
+
+    function updateCartBadge() {
+        const total = cart.reduce((s, i) => s + i.qty, 0);
+        const badge = document.getElementById('cart-badge');
+        badge.textContent = total;
+        badge.style.display = total > 0 ? 'flex' : 'none';
+    }
+    updateCartBadge();
 
     function filterProducts(type, btn) {
         document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -446,6 +495,10 @@
             document.getElementById('slide-next').style.display = showNav ? 'flex' : 'none';
         }
 
+        currentProduct = { id: el.dataset.id, name, type, price: parseFloat(price) };
+        selectedSize = null;
+        document.getElementById('modal-qty').textContent = '1';
+
         document.getElementById('modal-type').textContent = type;
         document.getElementById('modal-name').textContent = name;
         document.getElementById('modal-price').textContent = '₱' + price;
@@ -453,7 +506,7 @@
 
         const sizesEl = document.getElementById('modal-sizes');
         sizesEl.innerHTML = sizes.length
-            ? sizes.map(([size, qty]) => `<div class="modal-size-badge">${size} <span>×${qty}</span></div>`).join('')
+            ? sizes.map(([size, qty]) => `<div class="modal-size-badge" onclick="selectSize(this,'${size}')">${size} <span>×${qty}</span></div>`).join('')
             : '<span style="color:#aaa;font-size:0.85rem;">No sizes listed.</span>';
 
         document.getElementById('modal-overlay').classList.add('open');
@@ -473,6 +526,34 @@
     function closeModal() {
         document.getElementById('modal-overlay').classList.remove('open');
         document.body.style.overflow = '';
+    }
+
+    function selectSize(el, size) {
+        document.querySelectorAll('.modal-size-badge').forEach(b => b.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedSize = size;
+    }
+
+    function changeQty(dir) {
+        const el = document.getElementById('modal-qty');
+        el.textContent = Math.max(1, parseInt(el.textContent) + dir);
+    }
+
+    function addToCart() {
+        if (!selectedSize) { alert('Please select a size.'); return; }
+        const qty = parseInt(document.getElementById('modal-qty').textContent);
+        const key = currentProduct.id + '_' + selectedSize;
+        const existing = cart.find(i => i.key === key);
+        if (existing) { existing.qty += qty; }
+        else { cart.push({ key, id: currentProduct.id, name: currentProduct.name, type: currentProduct.type, price: currentProduct.price, size: selectedSize, qty }); }
+        localStorage.setItem('sbc_cart', JSON.stringify(cart));
+        updateCartBadge();
+        closeModal();
+    }
+
+    function goToCheckout() {
+        if (cart.length === 0) { alert('Your cart is empty.'); return; }
+        window.location.href = '/checkout/';
     }
 
     function closeModalOnOverlay(e) {

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; padding: 40px 16px; }
+
+        .container { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+        .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); padding: 24px; }
+
+        h2 { font-size: 1.5rem; color: #1a1a2e; margin-bottom: 20px; }
+        h3 { font-size: 1rem; font-weight: 700; color: #1a1a2e; margin-bottom: 14px; }
+
+        .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+        .cart-item:last-child { border-bottom: none; }
+        .item-info { font-size: 0.9rem; color: #333; }
+        .item-info span { color: #4f46e5; font-weight: 600; }
+        .item-price { font-size: 0.95rem; font-weight: 700; color: #16a34a; }
+        .item-qty { display: flex; align-items: center; gap: 8px; }
+        .qty-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #ddd; background: #f3f4f6; font-size: 0.9rem; cursor: pointer; font-weight: 700; }
+        .qty-btn:hover { background: #e5e7eb; }
+        .item-remove { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 1rem; margin-left: 6px; }
+
+        .total-row { display: flex; justify-content: space-between; padding-top: 14px; font-size: 1.1rem; font-weight: 700; color: #1a1a2e; }
+
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 6px; }
+        input, select, textarea { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; outline: none; transition: border 0.2s; }
+        input:focus, select:focus, textarea:focus { border-color: #4f46e5; }
+
+        .radio-group { display: flex; flex-wrap: wrap; gap: 10px; }
+        .radio-option { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: all 0.15s; }
+        .radio-option:has(input:checked) { border-color: #4f46e5; background: #ede9fe; color: #4f46e5; }
+        .radio-option input { width: auto; }
+
+        #delivery-fields { display: none; }
+        #proof-field { display: none; }
+
+        .btn-submit { width: 100%; padding: 13px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        .btn-submit:hover { background: #4338ca; }
+        .btn-back { display: inline-block; margin-bottom: 4px; color: #4f46e5; font-size: 0.9rem; font-weight: 600; text-decoration: none; cursor: pointer; background: none; border: none; }
+
+        .empty-cart { text-align: center; color: #aaa; padding: 20px 0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div>
+        <button class="btn-back" onclick="history.back()">← Back to Products</button>
+    </div>
+
+    <!-- Cart Summary -->
+    <div class="card">
+        <h2>Checkout</h2>
+        <h3>Your Cart</h3>
+        <div id="cart-items"></div>
+        <div class="total-row">
+            <span>Total</span>
+            <span id="cart-total">₱0.00</span>
+        </div>
+    </div>
+
+    <!-- Order Form -->
+    <form class="card" id="checkout-form" onsubmit="submitOrder(event)">
+        <h3>Customer Info</h3>
+        <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="customer_name" placeholder="Full name" required>
+        </div>
+        <div class="form-group">
+            <label>Contact Number</label>
+            <input type="text" id="contact_number" placeholder="09XXXXXXXXX" required>
+        </div>
+
+        <h3 style="margin-top:8px;">Order Type</h3>
+        <div class="form-group">
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="order_type" value="walk-in" checked onchange="toggleDelivery(this.value)"> Walk-in
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="order_type" value="delivery" onchange="toggleDelivery(this.value)"> Delivery
+                </label>
+            </div>
+        </div>
+
+        <div id="delivery-fields">
+            <div class="form-group">
+                <label>Delivery App</label>
+                <input type="text" id="delivery_app" placeholder="e.g. Maxim, Lalamove, Grab">
+            </div>
+            <div class="form-group">
+                <label>Receiver Name</label>
+                <input type="text" id="receiver_name" placeholder="Full name of receiver">
+            </div>
+            <div class="form-group">
+                <label>Receiver Contact</label>
+                <input type="text" id="receiver_contact" placeholder="09XXXXXXXXX">
+            </div>
+            <div class="form-group">
+                <label>Delivery Address</label>
+                <textarea id="receiver_address" rows="2" placeholder="Full address"></textarea>
+            </div>
+        </div>
+
+        <h3 style="margin-top:8px;">Payment Method</h3>
+        <div class="form-group">
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="payment_method" value="cash" checked onchange="toggleProof(this.value)"> Cash
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="payment_method" value="gcash" onchange="toggleProof(this.value)"> GCash
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="payment_method" value="maribank" onchange="toggleProof(this.value)"> Maribank
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="payment_method" value="gotyme" onchange="toggleProof(this.value)"> GoTyme
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="payment_method" value="cod" onchange="toggleProof(this.value)"> COD
+                </label>
+            </div>
+        </div>
+
+        <div id="proof-field" class="form-group">
+            <label>Payment Screenshot</label>
+            <input type="file" id="payment_proof" accept="image/*">
+        </div>
+
+        <button type="submit" class="btn-submit">Place Order</button>
+    </form>
+</div>
+
+<script>
+    let cart = JSON.parse(localStorage.getItem('sbc_cart') || '[]');
+
+    function renderCart() {
+        const container = document.getElementById('cart-items');
+        if (cart.length === 0) {
+            container.innerHTML = '<div class="empty-cart">Your cart is empty.</div>';
+            document.getElementById('cart-total').textContent = '₱0.00';
+            return;
+        }
+        container.innerHTML = cart.map((item, i) => `
+            <div class="cart-item">
+                <div class="item-info">
+                    ${item.name} <span>Size ${item.size}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div class="item-qty">
+                        <button class="qty-btn" onclick="updateQty(${i}, -1)">−</button>
+                        <span>${item.qty}</span>
+                        <button class="qty-btn" onclick="updateQty(${i}, 1)">+</button>
+                    </div>
+                    <div class="item-price">₱${(item.price * item.qty).toFixed(2)}</div>
+                    <button class="item-remove" onclick="removeItem(${i})">✕</button>
+                </div>
+            </div>
+        `).join('');
+        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        document.getElementById('cart-total').textContent = '₱' + total.toFixed(2);
+    }
+
+    function updateQty(i, dir) {
+        cart[i].qty = Math.max(1, cart[i].qty + dir);
+        localStorage.setItem('sbc_cart', JSON.stringify(cart));
+        renderCart();
+    }
+
+    function removeItem(i) {
+        cart.splice(i, 1);
+        localStorage.setItem('sbc_cart', JSON.stringify(cart));
+        renderCart();
+    }
+
+    function toggleDelivery(val) {
+        document.getElementById('delivery-fields').style.display = val === 'delivery' ? 'block' : 'none';
+    }
+
+    function toggleProof(val) {
+        document.getElementById('proof-field').style.display = ['gcash','maribank','gotyme'].includes(val) ? 'block' : 'none';
+    }
+
+    async function submitOrder(e) {
+        e.preventDefault();
+        if (cart.length === 0) { alert('Your cart is empty.'); return; }
+
+        const orderType = document.querySelector('input[name="order_type"]:checked').value;
+        const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
+
+        const formData = new FormData();
+        formData.append('customer_name', document.getElementById('customer_name').value);
+        formData.append('contact_number', document.getElementById('contact_number').value);
+        formData.append('order_type', orderType);
+        formData.append('payment_method', paymentMethod);
+        formData.append('cart', JSON.stringify(cart));
+
+        if (orderType === 'delivery') {
+            formData.append('delivery_app', document.getElementById('delivery_app').value);
+            formData.append('receiver_name', document.getElementById('receiver_name').value);
+            formData.append('receiver_contact', document.getElementById('receiver_contact').value);
+            formData.append('receiver_address', document.getElementById('receiver_address').value);
+        }
+
+        const proofFile = document.getElementById('payment_proof').files[0];
+        if (proofFile) formData.append('payment_proof', proofFile);
+
+        const btn = document.querySelector('.btn-submit');
+        btn.disabled = true;
+        btn.textContent = 'Placing Order...';
+
+        try {
+            const res = await fetch('/checkout/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.success) {
+                localStorage.removeItem('sbc_cart');
+                alert('Order placed successfully!');
+                window.location.href = '/products/';
+            } else {
+                alert('Error: ' + data.error);
+                btn.disabled = false;
+                btn.textContent = 'Place Order';
+            }
+        } catch (err) {
+            alert('Something went wrong. Please try again.');
+            btn.disabled = false;
+            btn.textContent = 'Place Order';
+        }
+    }
+
+    renderCart();
+</script>
+</body>
+</html>

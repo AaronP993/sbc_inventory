@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; padding: 40px 24px; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; max-width: 1400px; margin: 0 auto 28px; }
+        .header h2 { font-size: 1.6rem; color: #1a1a2e; }
+        .btn-back { background: #4f46e5; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+        .btn-back:hover { background: #4338ca; }
+
+        .filters { max-width: 1400px; margin: 0 auto 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .filter-btn { padding: 7px 18px; border-radius: 20px; border: 1px solid #ddd; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 500; color: #555; transition: all 0.2s; }
+        .filter-btn:hover, .filter-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+
+        .table-wrap { max-width: 1400px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        thead { background: #f8f9ff; }
+        th { padding: 14px 16px; text-align: left; font-weight: 700; color: #444; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }
+        td { padding: 12px 16px; color: #333; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fafafa; }
+
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .badge-pending { background: #fef3c7; color: #d97706; }
+        .badge-paid { background: #d1fae5; color: #059669; }
+        .badge-confirmed { background: #dbeafe; color: #2563eb; }
+        .badge-cancelled { background: #fee2e2; color: #dc2626; }
+        .badge-walkin { background: #ede9fe; color: #7c3aed; }
+        .badge-delivery { background: #e0f2fe; color: #0284c7; }
+
+        select.status-select { padding: 5px 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 0.8rem; cursor: pointer; background: #fff; }
+        select.status-select:focus { outline: none; border-color: #4f46e5; }
+
+        .proof-link { color: #4f46e5; font-size: 0.8rem; text-decoration: none; font-weight: 600; }
+        .proof-link:hover { text-decoration: underline; }
+
+        .empty { text-align: center; padding: 60px; color: #aaa; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2>Orders</h2>
+    <a href="/products/" class="btn-back">← Back to Products</a>
+</div>
+
+<div class="filters">
+    <button class="filter-btn active" onclick="filterOrders('all', this)">All</button>
+    <button class="filter-btn" onclick="filterOrders('walk-in', this)">Walk-in</button>
+    <button class="filter-btn" onclick="filterOrders('delivery', this)">Delivery</button>
+    <button class="filter-btn" onclick="filterOrders('pending', this)">Pending</button>
+    <button class="filter-btn" onclick="filterOrders('confirmed', this)">Confirmed</button>
+    <button class="filter-btn" onclick="filterOrders('cancelled', this)">Cancelled</button>
+</div>
+
+<div class="table-wrap">
+    {% if orders %}
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Contact</th>
+                <th>Product</th>
+                <th>Size</th>
+                <th>Qty</th>
+                <th>Total</th>
+                <th>Type</th>
+                <th>Payment</th>
+                <th>Proof</th>
+                <th>Payment Status</th>
+                <th>Order Status</th>
+                <th>Delivery Info</th>
+            </tr>
+        </thead>
+        <tbody id="orders-tbody">
+            {% for order in orders %}
+            <tr data-type="{{ order.order_type }}" data-status="{{ order.order_status }}">
+                <td>{{ order.id }}</td>
+                <td style="white-space:nowrap;">{{ order.created_at|date:"M d, Y H:i" }}</td>
+                <td>{{ order.customer_name }}</td>
+                <td>{{ order.contact_number }}</td>
+                <td>{{ order.product_name }}<br><span style="color:#888;font-size:0.75rem;">{{ order.product_type }}</span></td>
+                <td>{{ order.size }}</td>
+                <td>{{ order.quantity }}</td>
+                <td style="font-weight:700;color:#16a34a;">₱{{ order.total_amount }}</td>
+                <td>
+                    {% if order.order_type == 'walk-in' %}
+                        <span class="badge badge-walkin">Walk-in</span>
+                    {% else %}
+                        <span class="badge badge-delivery">Delivery</span>
+                    {% endif %}
+                </td>
+                <td style="text-transform:capitalize;">{{ order.payment_method }}</td>
+                <td>
+                    {% if order.payment_proof_url %}
+                        <a class="proof-link" href="{{ order.payment_proof_url }}" target="_blank">View</a>
+                    {% else %}
+                        <span style="color:#ccc;">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <select class="status-select" onchange="updateStatus({{ order.id }}, 'payment_status', this.value)">
+                        <option value="pending" {% if order.payment_status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="paid" {% if order.payment_status == 'paid' %}selected{% endif %}>Paid</option>
+                        <option value="confirmed" {% if order.payment_status == 'confirmed' %}selected{% endif %}>Confirmed</option>
+                    </select>
+                </td>
+                <td>
+                    <select class="status-select" onchange="updateStatus({{ order.id }}, 'order_status', this.value)">
+                        <option value="pending" {% if order.order_status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="confirmed" {% if order.order_status == 'confirmed' %}selected{% endif %}>Confirmed</option>
+                        <option value="cancelled" {% if order.order_status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                    </select>
+                </td>
+                <td style="font-size:0.8rem;color:#555;">
+                    {% if order.order_type == 'delivery' %}
+                        <div>{{ order.delivery_app|default:"—" }}</div>
+                        <div>{{ order.receiver_name|default:"" }}</div>
+                        <div>{{ order.receiver_contact|default:"" }}</div>
+                        <div>{{ order.receiver_address|default:"" }}</div>
+                    {% else %}
+                        <span style="color:#ccc;">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No orders yet.</div>
+    {% endif %}
+</div>
+
+<script>
+    function filterOrders(type, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('#orders-tbody tr').forEach(row => {
+            const matchType = type === 'all' || row.dataset.type === type || row.dataset.status === type;
+            row.style.display = matchType ? '' : 'none';
+        });
+    }
+
+    async function updateStatus(orderId, field, value) {
+        try {
+            const res = await fetch('/orders/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ order_id: orderId, field, value })
+            });
+            const data = await res.json();
+            if (!data.success) alert('Error: ' + data.error);
+        } catch (err) {
+            alert('Something went wrong.');
+        }
+    }
+</script>
+</body>
+</html>
