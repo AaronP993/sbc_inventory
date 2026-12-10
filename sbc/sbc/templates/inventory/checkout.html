@@ -25,7 +25,17 @@
         .qty-btn:hover { background: #e5e7eb; }
         .item-remove { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 1rem; margin-left: 6px; }
 
-        .total-row { display: flex; justify-content: space-between; padding-top: 14px; font-size: 1.1rem; font-weight: 700; color: #1a1a2e; }
+        .total-row { display: flex; justify-content: space-between; padding-top: 10px; font-size: 0.95rem; color: #555; }
+        .total-row.final { font-size: 1.1rem; font-weight: 700; color: #1a1a2e; border-top: 2px solid #e5e7eb; margin-top: 6px; padding-top: 10px; }
+        .total-row.discount { color: #dc2626; }
+
+        .discount-section { margin-top: 14px; border-top: 1px solid #f3f4f6; padding-top: 14px; }
+        .discount-type-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .disc-type-btn { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #555; transition: all 0.15s; }
+        .disc-type-btn.active { background: #ede9fe; border-color: #4f46e5; color: #4f46e5; }
+        .discount-input-row { display: flex; align-items: center; gap: 8px; }
+        .discount-input-row input { flex: 1; }
+        .disc-label { font-size: 0.85rem; font-weight: 600; color: #888; white-space: nowrap; }
 
         .form-group { margin-bottom: 16px; }
         label { display: block; font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 6px; }
@@ -58,9 +68,24 @@
         <h2>Checkout</h2>
         <h3>Your Cart</h3>
         <div id="cart-items"></div>
-        <div class="total-row">
-            <span>Total</span>
-            <span id="cart-total">₱0.00</span>
+
+        <div class="discount-section">
+            <div style="font-size:0.85rem;font-weight:600;color:#444;margin-bottom:8px;">Discount</div>
+            <div class="discount-type-row">
+                <button type="button" class="disc-type-btn active" id="btn-fixed" onclick="setDiscType('fixed')">₱ Fixed</button>
+                <button type="button" class="disc-type-btn" id="btn-percent" onclick="setDiscType('percent')">% Percent</button>
+                <button type="button" class="disc-type-btn" id="btn-bundle" onclick="setDiscType('bundle')">Bundle Price</button>
+            </div>
+            <div class="discount-input-row">
+                <span class="disc-label" id="disc-prefix">₱</span>
+                <input type="number" id="discount-input" min="0" step="0.01" placeholder="0" oninput="renderTotals()">
+            </div>
+        </div>
+
+        <div style="margin-top:14px;">
+            <div class="total-row"><span>Subtotal</span><span id="cart-subtotal">₱0.00</span></div>
+            <div class="total-row discount"><span>Discount</span><span id="cart-discount">- ₱0.00</span></div>
+            <div class="total-row final"><span>Total to Pay</span><span id="cart-total">₱0.00</span></div>
         </div>
     </div>
 
@@ -140,11 +165,42 @@
 <script>
     let cart = JSON.parse(localStorage.getItem('sbc_cart') || '[]');
 
+    let discType = 'fixed';
+
+    function setDiscType(type) {
+        discType = type;
+        document.querySelectorAll('.disc-type-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-' + type).classList.add('active');
+        const prefix = document.getElementById('disc-prefix');
+        const input = document.getElementById('discount-input');
+        if (type === 'fixed') { prefix.textContent = '₱'; input.placeholder = '0'; }
+        else if (type === 'percent') { prefix.textContent = '%'; input.placeholder = '0'; }
+        else { prefix.textContent = '₱'; input.placeholder = 'Bundle price'; }
+        renderTotals();
+    }
+
+    function getDiscountAmount(subtotal) {
+        const val = parseFloat(document.getElementById('discount-input').value) || 0;
+        if (discType === 'fixed') return Math.min(val, subtotal);
+        if (discType === 'percent') return Math.min((val / 100) * subtotal, subtotal);
+        if (discType === 'bundle') return Math.max(0, subtotal - val);
+        return 0;
+    }
+
+    function renderTotals() {
+        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const discount = getDiscountAmount(subtotal);
+        const total = subtotal - discount;
+        document.getElementById('cart-subtotal').textContent = '₱' + subtotal.toFixed(2);
+        document.getElementById('cart-discount').textContent = '- ₱' + discount.toFixed(2);
+        document.getElementById('cart-total').textContent = '₱' + total.toFixed(2);
+    }
+
     function renderCart() {
         const container = document.getElementById('cart-items');
         if (cart.length === 0) {
             container.innerHTML = '<div class="empty-cart">Your cart is empty.</div>';
-            document.getElementById('cart-total').textContent = '₱0.00';
+            renderTotals();
             return;
         }
         container.innerHTML = cart.map((item, i) => `
@@ -163,8 +219,7 @@
                 </div>
             </div>
         `).join('');
-        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
-        document.getElementById('cart-total').textContent = '₱' + total.toFixed(2);
+        renderTotals();
     }
 
     function updateQty(i, dir) {
@@ -199,7 +254,12 @@
         formData.append('contact_number', document.getElementById('contact_number').value);
         formData.append('order_type', orderType);
         formData.append('payment_method', paymentMethod);
+        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const discount = getDiscountAmount(subtotal);
+        const finalAmount = subtotal - discount;
         formData.append('cart', JSON.stringify(cart));
+        formData.append('discount', discount.toFixed(2));
+        formData.append('final_amount', finalAmount.toFixed(2));
 
         if (orderType === 'delivery') {
             formData.append('delivery_app', document.getElementById('delivery_app').value);

@@ -46,24 +46,31 @@ def checkout(request):
         receiver_contact = request.POST.get("receiver_contact") or None
         receiver_address = request.POST.get("receiver_address") or None
 
+        discount = float(request.POST.get("discount", 0))
+        final_amount_total = float(request.POST.get("final_amount", 0))
+
         with get_conn() as conn, conn.cursor() as cur:
             order_ids = []
+            # Distribute discount proportionally across items
+            subtotal = sum(float(item["price"]) * int(item["qty"]) for item in cart)
             for item in cart:
-                total = float(item["price"]) * int(item["qty"])
+                item_total = float(item["price"]) * int(item["qty"])
+                item_discount = round((item_total / subtotal) * discount, 2) if subtotal > 0 else 0
+                item_final = item_total - item_discount
                 payment_status = 'paid' if order_type == 'walk-in' else 'pending'
                 order_status = 'confirmed' if order_type == 'walk-in' else 'pending'
 
                 cur.execute("""
                     INSERT INTO orders (
                         product_id, product_name, product_type, size, quantity,
-                        price, total_amount, customer_name, contact_number,
+                        price, total_amount, discount, final_amount, customer_name, contact_number,
                         order_type, delivery_app, receiver_name, receiver_contact, receiver_address,
                         payment_method, payment_status, order_status
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     RETURNING id
                 """, (
                     item["id"], item["name"], item["type"], item["size"], item["qty"],
-                    item["price"], total, customer_name, contact_number,
+                    item["price"], item_total, item_discount, item_final, customer_name, contact_number,
                     order_type, delivery_app, receiver_name, receiver_contact, receiver_address,
                     payment_method, payment_status, order_status
                 ))

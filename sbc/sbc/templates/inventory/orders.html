@@ -8,16 +8,17 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; padding: 40px 24px; }
 
-        .header { display: flex; justify-content: space-between; align-items: center; max-width: 1400px; margin: 0 auto 28px; }
+        .header { display: flex; justify-content: space-between; align-items: center; max-width: 1500px; margin: 0 auto 28px; }
         .header h2 { font-size: 1.6rem; color: #1a1a2e; }
         .btn-back { background: #4f46e5; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem; }
         .btn-back:hover { background: #4338ca; }
 
-        .filters { max-width: 1400px; margin: 0 auto 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .filters { max-width: 1500px; margin: 0 auto 20px; display: flex; gap: 10px; flex-wrap: wrap; }
         .filter-btn { padding: 7px 18px; border-radius: 20px; border: 1px solid #ddd; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 500; color: #555; transition: all 0.2s; }
         .filter-btn:hover, .filter-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+        .filter-btn.exchanges-btn.active { background: #f59e0b; border-color: #f59e0b; }
 
-        .table-wrap { max-width: 1400px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); overflow-x: auto; }
+        .table-wrap { max-width: 1500px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); overflow-x: auto; }
 
         table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
         thead { background: #f8f9ff; }
@@ -33,6 +34,7 @@
         .badge-cancelled { background: #fee2e2; color: #dc2626; }
         .badge-walkin { background: #ede9fe; color: #7c3aed; }
         .badge-delivery { background: #e0f2fe; color: #0284c7; }
+        .badge-exchange { background: #fef3c7; color: #b45309; font-size: 0.72rem; }
 
         select.status-select { padding: 5px 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 0.8rem; cursor: pointer; background: #fff; }
         select.status-select:focus { outline: none; border-color: #4f46e5; }
@@ -40,7 +42,28 @@
         .proof-link { color: #4f46e5; font-size: 0.8rem; text-decoration: none; font-weight: 600; }
         .proof-link:hover { text-decoration: underline; }
 
+        .btn-exchange { background: #f59e0b; color: #fff; border: none; border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer; margin-top: 4px; }
+        .btn-exchange:hover { background: #d97706; }
+
         .empty { text-align: center; padding: 60px; color: #aaa; }
+
+        /* Exchange Modal */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; padding: 24px; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: #fff; border-radius: 16px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); padding: 28px; }
+        .modal h3 { font-size: 1.1rem; color: #1a1a2e; margin-bottom: 20px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 0.82rem; font-weight: 600; color: #444; margin-bottom: 5px; }
+        .form-group select, .form-group input { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.9rem; outline: none; }
+        .form-group select:focus, .form-group input:focus { border-color: #4f46e5; }
+        .price-diff-row { display: none; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-confirm { flex: 1; padding: 11px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-confirm:hover { background: #4338ca; }
+        .btn-cancel { flex: 1; padding: 11px; background: #f3f4f6; color: #444; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-cancel:hover { background: #e5e7eb; }
+        .orig-info { background: #f8f9ff; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 0.85rem; color: #555; }
+        .orig-info strong { color: #1a1a2e; }
     </style>
 </head>
 <body>
@@ -57,6 +80,7 @@
     <button class="filter-btn" onclick="filterOrders('pending', this)">Pending</button>
     <button class="filter-btn" onclick="filterOrders('confirmed', this)">Confirmed</button>
     <button class="filter-btn" onclick="filterOrders('cancelled', this)">Cancelled</button>
+    <button class="filter-btn exchanges-btn" onclick="filterOrders('exchanges', this)">↩ Exchanges</button>
 </div>
 
 <div class="table-wrap">
@@ -72,18 +96,28 @@
                 <th>Size</th>
                 <th>Qty</th>
                 <th>Total</th>
+                <th>Discount</th>
+                <th>Final</th>
                 <th>Type</th>
                 <th>Payment</th>
                 <th>Proof</th>
                 <th>Payment Status</th>
                 <th>Order Status</th>
+                <th>Delivery Status</th>
                 <th>Delivery Info</th>
             </tr>
         </thead>
         <tbody id="orders-tbody">
             {% for order in orders %}
-            <tr data-type="{{ order.order_type }}" data-status="{{ order.order_status }}">
-                <td>{{ order.id }}</td>
+            <tr data-type="{{ order.order_type }}"
+                data-status="{{ order.order_status }}"
+                data-exchange="{{ order.is_exchange|yesno:'true,false' }}">
+                <td>
+                    {{ order.id }}
+                    {% if order.is_exchange %}
+                        <br><span class="badge badge-exchange">↩ Order #{{ order.exchange_ref }}</span>
+                    {% endif %}
+                </td>
                 <td style="white-space:nowrap;">{{ order.created_at|date:"M d, Y H:i" }}</td>
                 <td>{{ order.customer_name }}</td>
                 <td>{{ order.contact_number }}</td>
@@ -91,6 +125,8 @@
                 <td>{{ order.size }}</td>
                 <td>{{ order.quantity }}</td>
                 <td style="font-weight:700;color:#16a34a;">₱{{ order.total_amount }}</td>
+                <td style="color:#dc2626;">{% if order.discount %}- ₱{{ order.discount }}{% else %}—{% endif %}</td>
+                <td style="font-weight:700;color:#1a1a2e;">₱{{ order.final_amount|default:order.total_amount }}</td>
                 <td>
                     {% if order.order_type == 'walk-in' %}
                         <span class="badge badge-walkin">Walk-in</span>
@@ -107,18 +143,35 @@
                     {% endif %}
                 </td>
                 <td>
-                    <select class="status-select" onchange="updateStatus({{ order.id }}, 'payment_status', this.value)">
+                    <select class="status-select" data-original="{{ order.payment_status }}" onchange="updateStatus({{ order.id }}, 'payment_status', this)">
                         <option value="pending" {% if order.payment_status == 'pending' %}selected{% endif %}>Pending</option>
                         <option value="paid" {% if order.payment_status == 'paid' %}selected{% endif %}>Paid</option>
                         <option value="confirmed" {% if order.payment_status == 'confirmed' %}selected{% endif %}>Confirmed</option>
                     </select>
                 </td>
                 <td>
-                    <select class="status-select" onchange="updateStatus({{ order.id }}, 'order_status', this.value)">
+                    <select class="status-select" data-original="{{ order.order_status }}" onchange="updateStatus({{ order.id }}, 'order_status', this)">
                         <option value="pending" {% if order.order_status == 'pending' %}selected{% endif %}>Pending</option>
                         <option value="confirmed" {% if order.order_status == 'confirmed' %}selected{% endif %}>Confirmed</option>
                         <option value="cancelled" {% if order.order_status == 'cancelled' %}selected{% endif %}>Cancelled</option>
                     </select>
+                </td>
+                <td>
+                    {% if order.order_type == 'delivery' %}
+                        <select class="status-select" data-original="{{ order.delivery_status|default:'pending' }}" onchange="updateStatus({{ order.id }}, 'delivery_status', this)">
+                            <option value="pending" {% if order.delivery_status == 'pending' or not order.delivery_status %}selected{% endif %}>Pending</option>
+                            <option value="out_for_delivery" {% if order.delivery_status == 'out_for_delivery' %}selected{% endif %}>Out for Delivery</option>
+                            <option value="delivered" {% if order.delivery_status == 'delivered' %}selected{% endif %}>Delivered</option>
+                            <option value="return_requested" {% if order.delivery_status == 'return_requested' %}selected{% endif %}>Return Requested</option>
+                            <option value="returned" {% if order.delivery_status == 'returned' %}selected{% endif %}>Returned</option>
+                            <option value="exchanged" {% if order.delivery_status == 'exchanged' %}selected{% endif %}>Exchanged</option>
+                        </select>
+                        {% if order.delivery_status == 'return_requested' %}
+                        <button class="btn-exchange" onclick="openExchange({{ order.id }}, '{{ order.product_id }}', '{{ order.product_name|escapejs }}', '{{ order.product_type|escapejs }}', '{{ order.size }}', {{ order.price }})">↩ Exchange</button>
+                        {% endif %}
+                    {% else %}
+                        <span style="color:#ccc;">—</span>
+                    {% endif %}
                 </td>
                 <td style="font-size:0.8rem;color:#555;">
                     {% if order.order_type == 'delivery' %}
@@ -139,30 +192,188 @@
     {% endif %}
 </div>
 
+<!-- Exchange Modal -->
+<div class="modal-overlay" id="exchange-overlay">
+    <div class="modal">
+        <h3>↩ Process Exchange</h3>
+        <div class="orig-info" id="orig-info"></div>
+
+        <div class="form-group">
+            <label>New Product</label>
+            <select id="exc-product" onchange="onProductChange()">
+                <option value="">Select product...</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>New Size</label>
+            <select id="exc-size" onchange="onSizeChange()">
+                <option value="">Select size...</option>
+            </select>
+        </div>
+        <div class="form-group price-diff-row" id="price-diff-row">
+            <label>Price Difference to Collect (₱)</label>
+            <input type="number" id="exc-price-diff" min="0" step="0.01" value="0">
+        </div>
+        <div class="form-group price-diff-row" id="exc-payment-row">
+            <label>Payment Method for Difference</label>
+            <select id="exc-payment-method" onchange="toggleProofField()">
+                <option value="gcash">GCash</option>
+                <option value="maribank">Maribank</option>
+                <option value="gotyme">GoTyme</option>
+                <option value="cash">Cash</option>
+            </select>
+        </div>
+        <div class="form-group price-diff-row" id="exc-proof-row">
+            <label>Payment Proof (for digital payment)</label>
+            <input type="file" id="exc-proof" accept="image/*,.pdf">
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeExchange()">Cancel</button>
+            <button class="btn-confirm" onclick="confirmExchange()">Confirm Exchange</button>
+        </div>
+    </div>
+</div>
+
 <script>
+    const products = {{ products_json|safe }};
+    const sizesMap = {{ sizes_json|safe }};
+    let exchOrderId = null;
+    let exchOrigPrice = 0;
+
     function filterOrders(type, btn) {
         document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.querySelectorAll('#orders-tbody tr').forEach(row => {
-            const matchType = type === 'all' || row.dataset.type === type || row.dataset.status === type;
-            row.style.display = matchType ? '' : 'none';
+            if (type === 'all') { row.style.display = ''; return; }
+            if (type === 'exchanges') { row.style.display = row.dataset.exchange === 'true' ? '' : 'none'; return; }
+            const match = row.dataset.type === type || row.dataset.status === type;
+            row.style.display = match ? '' : 'none';
         });
     }
 
-    async function updateStatus(orderId, field, value) {
+    async function updateStatus(orderId, field, sel) {
+        const value = sel.value;
+        if (value === sel.dataset.original) return;
         try {
             const res = await fetch('/orders/', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': '{{ csrf_token }}'
-                },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
                 body: JSON.stringify({ order_id: orderId, field, value })
             });
             const data = await res.json();
-            if (!data.success) alert('Error: ' + data.error);
+            if (data.success) {
+                sel.dataset.original = value;
+                if (field === 'delivery_status' && value === 'return_requested') location.reload();
+            } else {
+                alert('Error: ' + data.error);
+                sel.value = sel.dataset.original;
+            }
         } catch (err) {
             alert('Something went wrong.');
+            sel.value = sel.dataset.original;
+        }
+    }
+
+    function openExchange(orderId, productId, productName, productType, size, price) {
+        exchOrderId = orderId;
+        exchOrigPrice = parseFloat(price);
+        document.getElementById('orig-info').innerHTML =
+            `<strong>Order #${orderId}</strong> — ${productName} (${productType})<br>Size: <strong>${size}</strong> | Price: <strong>₱${price}</strong>`;
+
+        const sel = document.getElementById('exc-product');
+        sel.innerHTML = '<option value="">Select product...</option>';
+        products.forEach(p => {
+            sel.innerHTML += `<option value="${p.id}" data-price="${p.price}" data-name="${p.name}" data-type="${p.type}">${p.name} (${p.type}) — ₱${p.price}</option>`;
+        });
+        document.getElementById('exc-size').innerHTML = '<option value="">Select size...</option>';
+        document.querySelectorAll('.price-diff-row').forEach(el => el.style.display = 'none');
+        document.getElementById('exc-proof').value = '';
+        document.getElementById('exchange-overlay').classList.add('open');
+    }
+
+    function onProductChange() {
+        const sel = document.getElementById('exc-product');
+        const opt = sel.options[sel.selectedIndex];
+        const pid = sel.value;
+        const newPrice = parseFloat(opt.dataset.price) || 0;
+
+        const sizeSel = document.getElementById('exc-size');
+        sizeSel.innerHTML = '<option value="">Select size...</option>';
+        (sizesMap[pid] || []).forEach(s => {
+            sizeSel.innerHTML += `<option value="${s.size}">${s.size} (×${s.qty})</option>`;
+        });
+
+        const diff = newPrice - exchOrigPrice;
+        document.querySelectorAll('.price-diff-row').forEach(el => el.style.display = diff > 0 ? 'block' : 'none');
+        document.getElementById('exc-price-diff').value = diff > 0 ? diff.toFixed(2) : 0;
+        toggleProofField();
+    }
+
+    function toggleProofField() {
+        const method = document.getElementById('exc-payment-method').value;
+        const diff = parseFloat(document.getElementById('exc-price-diff').value) || 0;
+        document.getElementById('exc-proof-row').style.display =
+            (diff > 0 && method !== 'cash') ? 'block' : 'none';
+    }
+
+    function closeExchange() {
+        document.getElementById('exchange-overlay').classList.remove('open');
+    }
+
+    async function confirmExchange() {
+        const productSel = document.getElementById('exc-product');
+        const newSize = document.getElementById('exc-size').value;
+        if (!productSel.value || !newSize) { alert('Please select a product and size.'); return; }
+
+        const btn = document.querySelector('#exchange-overlay .btn-confirm');
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+
+        const opt = productSel.options[productSel.selectedIndex];
+        const priceDiff = parseFloat(document.getElementById('exc-price-diff').value) || 0;
+        const paymentMethod = document.getElementById('exc-payment-method').value;
+        const proofFile = document.getElementById('exc-proof').files[0];
+
+        if (priceDiff > 0 && paymentMethod !== 'cash' && !proofFile) {
+            alert('Please upload payment proof for the price difference.');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Exchange';
+            return;
+        }
+
+        const fd = new FormData();
+        fd.append('action', 'exchange');
+        fd.append('order_id', exchOrderId);
+        fd.append('new_product_id', productSel.value);
+        fd.append('new_product_name', opt.dataset.name);
+        fd.append('new_product_type', opt.dataset.type);
+        fd.append('new_size', newSize);
+        fd.append('new_price', opt.dataset.price);
+        fd.append('price_difference', priceDiff);
+        fd.append('diff_payment_method', paymentMethod);
+        if (proofFile) fd.append('diff_proof', proofFile);
+
+        try {
+            const res = await fetch('/orders/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                body: fd,
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert(`Exchange created! New Order #${data.new_order_id}`);
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+                btn.disabled = false;
+                btn.textContent = 'Confirm Exchange';
+            }
+        } catch (err) {
+            alert('Something went wrong.');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Exchange';
         }
     }
 </script>
